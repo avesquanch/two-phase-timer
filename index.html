@@ -1,305 +1,53 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>Two‑Phase Workout Timer</title>
-  <meta name="theme-color" content="#0b1020">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <style>
-    :root{
-      --hold:#22c55e;     /* green */
-      --release:#3b82f6;  /* blue */
-      --bg:#0b1020;
-      --card:#111936;
-      --text:#e6eefc;
-      --muted:#9bb0d3;
-      --accent:#8b5cf6;
-      --shadow:0 10px 25px rgba(0,0,0,.35);
-      --radius:20px;
-    }
-    html,body{height:100%;}
-    body{
-      margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
-      background: radial-gradient(1200px 800px at 50% -20%, #1f2a4f 0%, var(--bg) 60%);
-      color:var(--text);
-      display:flex; align-items:center; justify-content:center;
-    }
-    .app{ width:min(720px, 100%); padding:16px; }
-    .card{
-      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
-      backdrop-filter: blur(10px);
-      border:1px solid rgba(255,255,255,.08);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      overflow: hidden;
-    }
-    header{
-      padding:18px 20px; display:flex; align-items:center; justify-content:space-between;
-      background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
-    }
-    header h1{ font-size:18px; margin:0; letter-spacing:.3px; font-weight:700; }
-    header .badge{
-      font-size:12px; color:var(--muted); border:1px solid rgba(255,255,255,.12); padding:4px 10px; border-radius:100px;
-    }
-
-    .display{
-      text-align:center; padding:28px 16px 20px;
-    }
-    .phase-label{ font-size:14px; color:var(--muted); letter-spacing:.25px; margin-bottom:6px; }
-    .state-chip{
-      display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:8px 14px; font-weight:700; letter-spacing:.4px;
-      border:1px solid rgba(255,255,255,.14);
-    }
-    .state-chip.hold{ background: color-mix(in hsl, var(--hold) 22%, transparent); }
-    .state-chip.release{ background: color-mix(in hsl, var(--release) 22%, transparent); }
-    .big-time{ font-variant-numeric: tabular-nums; font-size:72px; line-height:1; margin:16px 0 10px; font-weight:800; }
-    .sub{ color:var(--muted); font-size:14px; }
-    .progress{
-      height:10px; background: rgba(255,255,255,.08); border-radius:100px; overflow:hidden; margin:18px auto 0; width:min(560px, 92%);
-      border:1px solid rgba(255,255,255,.1);
-    }
-    .bar{ height:100%; width:0%; background: linear-gradient(90deg, var(--accent), #06b6d4); transition: width .25s linear; }
-
-    .controls{ display:grid; gap:14px; grid-template-columns: 1fr; padding:18px; }
-    @media (min-width:560px){ .controls{ grid-template-columns:1fr 1fr; } }
-
-    .group{ background: rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); border-radius:16px; padding:12px; }
-    .group h3{ margin:0 0 10px; font-size:14px; color:var(--muted); font-weight:700; letter-spacing:.3px; }
-    .row{ display:grid; grid-template-columns: 1fr auto; align-items:center; gap:10px; margin:6px 0; }
-    label{ font-size:13px; color:var(--text); }
-    input[type="number"]{
-      width:90px; padding:8px 10px; border-radius:10px; border:1px solid rgba(255,255,255,.16);
-      background:#0f1530; color:var(--text); font-size:14px; text-align:center; -moz-appearance:textfield;
-    }
-    input::-webkit-outer-spin-button, input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
-
-    .buttons{ display:flex; gap:10px; padding:0 18px 18px; flex-wrap:wrap; }
-    button{
-      flex:1; min-width:120px; cursor:pointer; border:none; border-radius:14px; padding:14px 16px; font-weight:800; letter-spacing:.3px; font-size:16px;
-      color:white; background:#243b80; box-shadow: var(--shadow); transition: transform .05s ease, opacity .2s ease; touch-action:manipulation;
-    }
-    button:active{ transform: translateY(1.5px); }
-    .btn-start{ background: linear-gradient(180deg, #10b981, #059669); }
-    .btn-pause{ background: linear-gradient(180deg, #8b5cf6, #6d28d9); }
-    .btn-reset{ background: linear-gradient(180deg, #ef4444, #dc2626); }
-
-    .foot{ text-align:center; font-size:12px; color:var(--muted); padding:6px 0 14px; }
-  </style>
-</head>
-<body>
-  <div class="app">
-    <div class="card" id="card">
-      <header>
-        <h1>Two‑Phase Workout Timer</h1>
-        <span class="badge">PWA • Offline</span>
-      </header>
-
-      <section class="display">
-        <div class="phase-label" id="phaseName">Ready</div>
-        <div class="state-chip" id="stateChip"><span>—</span></div>
-        <div class="big-time" id="time">00</div>
-        <div class="sub" id="setInfo">Sets: 0 / 0</div>
-        <div class="progress"><div class="bar" id="bar"></div></div>
-      </section>
-
-      <section class="controls">
-        <div class="group">
-          <h3>Phase 1</h3>
-          <div class="row"><label for="p1Hold">Hold (s)</label><input type="number" id="p1Hold" min="1" max="999" value="10"></div>
-          <div class="row"><label for="p1Release">Release (s)</label><input type="number" id="p1Release" min="1" max="999" value="10"></div>
-          <div class="row"><label for="p1Sets">Sets</label><input type="number" id="p1Sets" min="1" max="200" value="10"></div>
-        </div>
-        <div class="group">
-          <h3>Phase 2</h3>
-          <div class="row"><label for="p2Hold">Hold (s)</label><input type="number" id="p2Hold" min="1" max="999" value="1"></div>
-          <div class="row"><label for="p2Release">Release (s)</label><input type="number" id="p2Release" min="1" max="999" value="1"></div>
-          <div class="row"><label for="p2Sets">Sets</label><input type="number" id="p2Sets" min="1" max="200" value="10"></div>
-        </div>
-      </section>
-
-      <section class="buttons">
-        <button class="btn-start" id="startBtn">Start</button>
-        <button class="btn-pause" id="pauseBtn" disabled>Pause</button>
-        <button class="btn-reset" id="resetBtn">Reset</button>
-      </section>
-
-      <div class="foot">Tip: ensure your device isn’t in Silent mode to hear beeps. Install via “Add to Home Screen” for best experience.</div>
-    </div>
-  </div>
-
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/><title>Two-Phase Workout Timer</title><meta name="theme-color" content="#0b1020"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icons/icon-192.png"><style>:root{--hold:#22c55e;--release:#3b82f6;--bg:#0b1020;--card:#111936;--text:#e6eefc;--muted:#9bb0d3;--accent:#8b5cf6;--shadow:0 10px 25px rgba(0,0,0,.35);--radius:20px;}
+html,body{height:100%;} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,Apple Color Emoji,Segoe UI Emoji;background:radial-gradient(1200px 800px at 50% -20%,#1f2a4f 0%,var(--bg) 60%);color:var(--text);display:flex;align-items:center;justify-content:center;}
+.app{width:min(720px,100%);padding:16px;}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;}
+header{padding:18px 20px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02));}
+header h1{font-size:18px;margin:0;letter-spacing:.3px;font-weight:700;}
+header .badge{font-size:12px;color:var(--muted);border:1px solid rgba(255,255,255,.12);padding:4px 10px;border-radius:100px;}
+.display{text-align:center;padding:28px 16px 20px;}
+.phase-label{font-size:14px;color:var(--muted);letter-spacing:.25px;margin-bottom:6px;}
+.state-chip{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:8px 14px;font-weight:700;letter-spacing:.4px;border:1px solid rgba(255,255,255,.14);}
+.state-chip.hold{background:rgba(34,197,94,.25);} .state-chip.release{background:rgba(59,130,246,.25);}
+.big-time{font-variant-numeric:tabular-nums;font-size:72px;line-height:1;margin:16px 0 10px;font-weight:800;}
+.sub{color:var(--muted);font-size:14px;}
+.progress{height:10px;background:rgba(255,255,255,.08);border-radius:100px;overflow:hidden;margin:18px auto 0;width:min(560px,92%);border:1px solid rgba(255,255,255,.1);}
+.bar{height:100%;width:0%;background:linear-gradient(90deg,var(--accent),#06b6d4);transition:width .25s linear;}
+.controls{display:grid;gap:14px;grid-template-columns:1fr;padding:18px;} @media(min-width:560px){.controls{grid-template-columns:1fr 1fr;}}
+.group{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px;}
+.group h3{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:700;letter-spacing:.3px;}
+.row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;margin:6px 0;}
+label{font-size:13px;color:var(--text);} input[type=number]{width:90px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0f1530;color:var(--text);font-size:14px;text-align:center;-moz-appearance:textfield;} input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.buttons{display:flex;gap:10px;padding:0 18px 18px;flex-wrap:wrap;}
+button{flex:1;min-width:120px;cursor:pointer;border:none;border-radius:14px;padding:14px 16px;font-weight:800;letter-spacing:.3px;font-size:16px;color:white;background:#243b80;box-shadow:var(--shadow);transition:transform .05s ease,opacity .2s ease;touch-action:manipulation;} button:active{transform:translateY(1.5px);} .btn-start{background:linear-gradient(180deg,#10b981,#059669);} .btn-pause{background:linear-gradient(180deg,#8b5cf6,#6d28d9);} .btn-reset{background:linear-gradient(180deg,#ef4444,#dc2626);}
+.foot{text-align:center;font-size:12px;color:var(--muted);padding:6px 0 14px;}</style></head><body><div class="app"><div class="card" id="card"><header><h1>Two-Phase Workout Timer</h1><span class="badge">PWA • Offline</span></header><section class="display"><div class="phase-label" id="phaseName">Ready</div><div class="state-chip" id="stateChip"><span>—</span></div><div class="big-time" id="time">00</div><div class="sub" id="setInfo">Sets: 0 / 0</div><div class="progress"><div class="bar" id="bar"></div></div></section><section class="controls"><div class="group"><h3>Phase 1</h3><div class="row"><label for="p1Hold">Hold (s)</label><input type="number" id="p1Hold" min="1" max="999" value="10"></div><div class="row"><label for="p1Release">Release (s)</label><input type="number" id="p1Release" min="1" max="999" value="10"></div><div class="row"><label for="p1Sets">Sets</label><input type="number" id="p1Sets" min="1" max="200" value="10"></div></div><div class="group"><h3>Phase 2</h3><div class="row"><label for="p2Hold">Hold (s)</label><input type="number" id="p2Hold" min="1" max="999" value="1"></div><div class="row"><label for="p2Release">Release (s)</label><input type="number" id="p2Release" min="1" max="999" value="1"></div><div class="row"><label for="p2Sets">Sets</label><input type="number" id="p2Sets" min="1" max="200" value="10"></div></div></section><section class="buttons"><button class="btn-start" id="startBtn">Start</button><button class="btn-pause" id="pauseBtn" disabled>Pause</button><button class="btn-reset" id="resetBtn">Reset</button></section><div class="foot">Tip: ensure Silent mode is off. Install via Add to Home Screen for the best offline experience.</div></div></div>
 <script>
 (function(){
-  // Register service worker for offline (works only over https: or http://localhost)
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(()=>{});
     });
   }
-
-  // UI refs
-  const phaseName = document.getElementById('phaseName');
-  const stateChip = document.getElementById('stateChip');
-  const timeEl = document.getElementById('time');
-  const setInfo = document.getElementById('setInfo');
-  const bar = document.getElementById('bar');
-  const card = document.getElementById('card');
-
-  const p1Hold = document.getElementById('p1Hold');
-  const p1Release = document.getElementById('p1Release');
-  const p1Sets = document.getElementById('p1Sets');
-  const p2Hold = document.getElementById('p2Hold');
-  const p2Release = document.getElementById('p2Release');
-  const p2Sets = document.getElementById('p2Sets');
-
-  const startBtn = document.getElementById('startBtn');
-  const pauseBtn = document.getElementById('pauseBtn');
-  const resetBtn = document.getElementById('resetBtn');
-
-  // Audio (WebAudio — lightweight, offline)
-  let audioCtx = null;
-  function ensureAudio(){ if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } }
-
-  function beep({freq=880, duration=120, type='sine', gain=0.04}={}){
-    if(!audioCtx) return; // only after Start
-    const t0 = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    osc.type = type; osc.frequency.setValueAtTime(freq, t0);
-    g.gain.setValueAtTime(0, t0);
-    g.gain.linearRampToValueAtTime(gain, t0 + 0.01);
-    g.gain.linearRampToValueAtTime(0, t0 + duration/1000);
-    osc.connect(g).connect(audioCtx.destination);
-    osc.start(t0); osc.stop(t0 + duration/1000 + 0.02);
-  }
-
-  // Distinct cues
-  function cueStartHold(){ beep({freq:900, duration:160, type:'square'}); }
-  function cueStartRelease(){ beep({freq:620, duration:140, type:'triangle'}); }
-  function cueCountdown(){ beep({freq:1100, duration:90}); }
-
-  // Timer state
-  let plan = [];
-  function buildPlan(){
-    return [
-      { label:'Phase 1', hold:clampInt(p1Hold.value,1,999), release:clampInt(p1Release.value,1,999), sets:clampInt(p1Sets.value,1,200) },
-      { label:'Phase 2', hold:clampInt(p2Hold.value,1,999), release:clampInt(p2Release.value,1,999), sets:clampInt(p2Sets.value,1,200) },
-    ];
-  }
-
-  function clampInt(v,min,max){ v = parseInt(v||0,10); if(isNaN(v)) v=min; return Math.min(Math.max(v,min),max); }
-
-  let intervalId = null;
-  let running = false, paused = false;
-  let phaseIdx = 0, setIdx = 0, isHold = true;
-  let remaining = 0, totalThisBlock = 0; // seconds
-  let totalBlocks = 0, completedBlocks = 0;
-
-  function fmt(n){ return String(n).padStart(2,'0'); }
-
-  function setStateVisuals(){
-    const isH = isHold;
-    const name = plan[phaseIdx]?.label || 'Done';
-    phaseName.textContent = name;
-    stateChip.className = 'state-chip ' + (isH?'hold':'release');
-    stateChip.innerHTML = `<span>${isH? 'HOLD' : 'RELEASE'}</span>`;
-    card.style.boxShadow = (isH? '0 12px 30px rgba(34,197,94,.28)' : '0 12px 30px rgba(59,130,246,.28)');
-  }
-
-  function updateDisplay(){
-    timeEl.textContent = fmt(remaining);
-    const phase = plan[phaseIdx];
-    setInfo.textContent = `Phase ${phaseIdx+1} • Set ${Math.min(setIdx+1, phase?.sets||0)} / ${phase?.sets||0}`;
-    const pct = totalBlocks===0? 0 : Math.min(100, Math.round((completedBlocks + (totalThisBlock-remaining)/totalThisBlock) * 100 / totalBlocks));
-    bar.style.width = pct + '%';
-  }
-
-  function startBlock(){
-    const phase = plan[phaseIdx];
-    if(!phase){ finishAll(); return; }
-    totalThisBlock = isHold? phase.hold : phase.release;
-    remaining = totalThisBlock;
-    setStateVisuals();
-    if(isHold) cueStartHold(); else cueStartRelease();
-    updateDisplay();
-  }
-
-  function tick(){
-    if(!running || paused) return;
-
-    if(remaining <= 3 && remaining > 0){ cueCountdown(); }
-
-    remaining -= 1;
-    if(remaining <= 0){
-      completedBlocks++;
-      if(isHold){
-        isHold = false;
-        startBlock();
-      } else {
-        isHold = true;
-        setIdx++;
-        const phase = plan[phaseIdx];
-        if(setIdx >= phase.sets){
-          phaseIdx++;
-          setIdx = 0;
-          const nextPhase = plan[phaseIdx];
-          if(!nextPhase){ finishAll(); return; }
-        }
-        startBlock();
-      }
-    } else {
-      updateDisplay();
-    }
-  }
-
-  function finishAll(){
-    clearInterval(intervalId); intervalId=null; running=false; paused=false;
-    phaseName.textContent = 'Complete 🎉';
-    stateChip.className = 'state-chip';
-    stateChip.textContent = 'Done';
-    timeEl.textContent = '00';
-    setInfo.textContent = 'Great work!';
-    bar.style.width = '100%';
-    pauseBtn.disabled = true; pauseBtn.textContent = 'Pause';
-  }
-
-  function computeTotalBlocks(){
-    totalBlocks = 0; completedBlocks = 0;
-    for(const ph of plan){ totalBlocks += ph.sets * 2; }
-  }
-
-  function start(){
-    ensureAudio();
-    plan = buildPlan();
-    computeTotalBlocks();
-    running = true; paused = false; phaseIdx = 0; setIdx = 0; isHold = true;
-    startBlock(); updateDisplay();
-    if(intervalId) clearInterval(intervalId);
-    intervalId = setInterval(tick, 1000);
-    pauseBtn.disabled = false; pauseBtn.textContent = 'Pause';
-  }
-
-  function pauseResume(){
-    if(!running) return;
-    if(!paused){ paused = true; pauseBtn.textContent = 'Resume'; }
-    else { paused = false; pauseBtn.textContent = 'Pause'; }
-  }
-
-  function reset(){
-    clearInterval(intervalId); intervalId=null; running=false; paused=false;
-    phaseIdx=0; setIdx=0; isHold=true; remaining=0; completedBlocks=0; totalBlocks=0; totalThisBlock=0;
-    phaseName.textContent = 'Ready'; stateChip.className='state-chip'; stateChip.textContent='—'; timeEl.textContent='00';
-    setInfo.textContent = 'Sets: 0 / 0'; bar.style.width='0%';
-    pauseBtn.disabled = true; pauseBtn.textContent = 'Pause';
-  }
-
-  startBtn.addEventListener('click', start);
-  pauseBtn.addEventListener('click', pauseResume);
-  resetBtn.addEventListener('click', reset);
-
-  reset();
+  const phaseName=document.getElementById('phaseName');const stateChip=document.getElementById('stateChip');const timeEl=document.getElementById('time');const setInfo=document.getElementById('setInfo');const bar=document.getElementById('bar');const card=document.getElementById('card');
+  const p1Hold=document.getElementById('p1Hold');const p1Release=document.getElementById('p1Release');const p1Sets=document.getElementById('p1Sets');const p2Hold=document.getElementById('p2Hold');const p2Release=document.getElementById('p2Release');const p2Sets=document.getElementById('p2Sets');
+  const startBtn=document.getElementById('startBtn');const pauseBtn=document.getElementById('pauseBtn');const resetBtn=document.getElementById('resetBtn');
+  let audioCtx=null;function ensureAudio(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();}}
+  function beep({freq=880,duration=120,type='sine',gain=0.04}={}){if(!audioCtx)return;const t0=audioCtx.currentTime;const osc=audioCtx.createOscillator();const g=audioCtx.createGain();osc.type=type;osc.frequency.setValueAtTime(freq,t0);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(gain,t0+0.01);g.gain.linearRampToValueAtTime(0,t0+duration/1000);osc.connect(g).connect(audioCtx.destination);osc.start(t0);osc.stop(t0+duration/1000+0.02);}
+  function cueStartHold(){beep({freq:900,duration:160,type:'square'});}function cueStartRelease(){beep({freq:620,duration:140,type:'triangle'});}function cueCountdown(){beep({freq:1100,duration:90});}
+  let plan=[];function buildPlan(){return[{label:'Phase 1',hold:clampInt(p1Hold.value,1,999),release:clampInt(p1Release.value,1,999),sets:clampInt(p1Sets.value,1,200)},{label:'Phase 2',hold:clampInt(p2Hold.value,1,999),release:clampInt(p2Release.value,1,999),sets:clampInt(p2Sets.value,1,200)}];}
+  function clampInt(v,min,max){v=parseInt(v||0,10);if(isNaN(v))v=min;return Math.min(Math.max(v,min),max);}
+  let intervalId=null,running=false,paused=false,phaseIdx=0,setIdx=0,isHold=true,remaining=0,totalThisBlock=0,totalBlocks=0,completedBlocks=0;
+  function fmt(n){return String(n).padStart(2,'0');}
+  function setStateVisuals(){const isH=isHold;const name=plan[phaseIdx]?.label||'Done';phaseName.textContent=name;stateChip.className='state-chip '+(isH?'hold':'release');stateChip.innerHTML=`<span>${isH?'HOLD':'RELEASE'}</span>`;card.style.boxShadow=(isH?'0 12px 30px rgba(34,197,94,.28)':'0 12px 30px rgba(59,130,246,.28)');}
+  function updateDisplay(){timeEl.textContent=fmt(remaining);const phase=plan[phaseIdx];setInfo.textContent=`Phase ${phaseIdx+1} • Set ${Math.min(setIdx+1,phase?.sets||0)} / ${phase?.sets||0}`;const pct=totalBlocks===0?0:Math.min(100,Math.round((completedBlocks+(totalThisBlock-remaining)/totalThisBlock)*100/totalBlocks));bar.style.width=pct+'%';}
+  function startBlock(){const phase=plan[phaseIdx];if(!phase){finishAll();return;}totalThisBlock=isHold?phase.hold:phase.release;remaining=totalThisBlock;setStateVisuals();if(isHold)cueStartHold();else cueStartRelease();updateDisplay();}
+  function tick(){if(!running||paused)return;if(remaining<=3&&remaining>0){cueCountdown();}remaining-=1;if(remaining<=0){completedBlocks++;if(isHold){isHold=false;startBlock();}else{isHold=true;setIdx++;const phase=plan[phaseIdx];if(setIdx>=phase.sets){phaseIdx++;setIdx=0;const nextPhase=plan[phaseIdx];if(!nextPhase){finishAll();return;}}startBlock();}}else{updateDisplay();}}
+  function finishAll(){clearInterval(intervalId);intervalId=null;running=false;paused=false;phaseName.textContent='Complete 🎉';stateChip.className='state-chip';stateChip.textContent='Done';timeEl.textContent='00';setInfo.textContent='Great work!';bar.style.width='100%';pauseBtn.disabled=true;pauseBtn.textContent='Pause';}
+  function computeTotalBlocks(){totalBlocks=0;completedBlocks=0;for(const ph of plan){totalBlocks+=ph.sets*2;}}
+  function start(){ensureAudio();plan=buildPlan();computeTotalBlocks();running=true;paused=false;phaseIdx=0;setIdx=0;isHold=true;startBlock();updateDisplay();if(intervalId)clearInterval(intervalId);intervalId=setInterval(tick,1000);pauseBtn.disabled=false;pauseBtn.textContent='Pause';}
+  function pauseResume(){if(!running)return;if(!paused){paused=true;pauseBtn.textContent='Resume';}else{paused=false;pauseBtn.textContent='Pause';}}
+  function reset(){clearInterval(intervalId);intervalId=null;running=false;paused=false;phaseIdx=0;setIdx=0;isHold=true;remaining=0;completedBlocks=0;totalBlocks=0;totalThisBlock=0;phaseName.textContent='Ready';stateChip.className='state-chip';stateChip.textContent='—';timeEl.textContent='00';setInfo.textContent='Sets: 0 / 0';bar.style.width='0%';pauseBtn.disabled=true;pauseBtn.textContent='Pause';}
+  startBtn.addEventListener('click',start);pauseBtn.addEventListener('click',pauseResume);resetBtn.addEventListener('click',reset);reset();
 })();
 </script>
-</body>
-</html>
+</body></html>
